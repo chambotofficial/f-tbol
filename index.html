@@ -193,6 +193,20 @@ function applySkin(ent){
   m.hair.forEach(x=>x.color.setHex(c.hair));
   m.skin.forEach(x=>x.color.setHex(c.skin));
 }
+// ===== losowy skin dla przeciwnika ONLINE =====
+const SKIN_TONES=[0xffd7b0,0xf1c27d,0xe0ac69,0xc68642,0x8d5524,0xffdbac,0xd2a679,0xa06a3f];
+function rndHex(){return Math.floor(Math.random()*0xffffff);}
+function applyRandomSkin(ent){
+  const m=ent&&ent.parts&&ent.parts.mats;if(!m)return;
+  const shirt=rndHex();
+  m.torso.map=null;m.torso.color.setHex(shirt);m.torso.needsUpdate=true;
+  m.sleeve.color.setHex(shirt);                       // rękawy w kolorze koszulki
+  m.shorts.forEach(x=>x.color.setHex(rndHex()));      // spodenki - losowe
+  m.boot.forEach(x=>x.color.setHex(rndHex()));        // korki - losowe
+  m.hair.forEach(x=>x.color.setHex(rndHex()));        // włosy - losowe (tęczowe skiny)
+  const tone=SKIN_TONES[Math.floor(Math.random()*SKIN_TONES.length)];
+  m.skin.forEach(x=>x.color.setHex(tone));            // skóra - realistyczny odcień
+}
 
 let scene,camera,renderer,clock,ball;const ballVel=new THREE.Vector3();const keys={};
 let entities=[],humanEnt=null,mode='menu';
@@ -256,7 +270,7 @@ function launchSim(){initAudio();onlineMode=false;braziliana=!!simConfig.braz;mo
 function goMenu(){state='menu';scoreByTeam=[0,0];onlineMode=false;hideEndUI();brazTag.style.display='none';if(crosshair)crosshair.visible=false;updateScoreUI();buildSimMenu();showScreen('modeScreen');}
 
 function makeEnt(team,isHuman,diffKey,goalie){const color=team===0?0xff3b3b:0x2b6cff;const mesh=makeCharacter(color);return{mesh,parts:mesh.userData,vel:new THREE.Vector3(),team,isHuman,diff:diffKey?DIFFICULTY[diffKey]:null,goalie:!!goalie,walkPhase:Math.random()*6.28,kickTimer:0,kickLeg:Math.random()<0.5?'L':'R',dive:{active:false,t:0,dirX:0,baseX:0}};}
-function buildEntitiesClassic(diff){clearEntities();humanEnt=makeEnt(1,true,null,false);const bot=makeEnt(0,false,diff,false);entities=[humanEnt,bot];entities.forEach(e=>scene.add(e.mesh));applySkin(humanEnt);}
+function buildEntitiesClassic(diff){clearEntities();humanEnt=makeEnt(1,true,null,false);const bot=makeEnt(0,false,diff,false);entities=[humanEnt,bot];entities.forEach(e=>scene.add(e.mesh));applySkin(humanEnt);if(onlineMode)applyRandomSkin(bot);}
 function buildEntitiesSim(){clearEntities();humanEnt=null;const add=(team,cfg)=>{const c=cfg.count;if(c===1){entities.push(makeEnt(team,false,cfg.diff,false));}else{entities.push(makeEnt(team,false,cfg.diff,true));for(let i=0;i<c-1;i++)entities.push(makeEnt(team,false,cfg.diff,false));}};add(0,simConfig.team0);add(1,simConfig.team1);entities.forEach(e=>scene.add(e.mesh));}
 function clearEntities(){entities.forEach(e=>scene.remove(e.mesh));entities=[];humanEnt=null;}
 function formationPositions(team,count){const ownGoalZ=team===0?HALF_L:-HALF_L,sign=team===0?1:-1;if(count===1)return[{x:0,z:sign*8,goalie:false}];const pos=[{x:0,z:ownGoalZ-sign*4,goalie:true}];const slots=[{x:0,z:sign*13},{x:-8,z:sign*5},{x:8,z:sign*5}];for(let i=0;i<count-1;i++)pos.push({x:slots[i].x,z:slots[i].z,goalie:false});return pos;}
@@ -473,7 +487,7 @@ function nextPenaltyRound(){messageEl.style.display='none';if(penaltyRound>=5){e
 function endPenalty(){
   penaltyPhase='done';state='ended';
   const good=penaltyScore>=3;
-  const t=penaltyRole==='shooter'?`KONIEC! Strzelone ${penaltyScore}/5 ${good?'🎉':'😅'}`:`KONIEC! Obrony ${penaltyScore}/5 ${good?'🎉':''}`;
+  const t=penaltyRole==='shooter'?`KONIEC! Strzelone ${penaltyScore}/5 ${good?'🎉':'😅'}`:`KONIEC! Obrony ${penaltyScore}/5 ${good?'🎉':'😅'}`;
   showMsg(t);restartBtn.style.display='block';menuBtn.style.display='block';playWhistle();
 }
 function updatePenalty(dt){
@@ -493,7 +507,6 @@ function M(c,r){return new THREE.MeshStandardMaterial({color:c,roughness:r===und
 function makeCharacter(shirt){
   const g=new THREE.Group();
   const SKIN=0xffd7b0, SHORTS=0x1c1c1c, SOCK=0xf2f2f2, BOOT=0x0c0c0c, HAIR=0x33241a;
-  // nazwane materiały (zbierane do userData.mats, żeby applySkin mogło je pokolorować)
   const torsoMat=M(shirt);
   const sleeveMat=M(shirt);
   const shortsMat=M(SHORTS);
