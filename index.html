@@ -16,6 +16,7 @@
   .endbtn:hover{filter:brightness(1.1);}
   #info{position:fixed;bottom:12px;left:12px;color:#fff;opacity:.9;font-size:15px;text-shadow:0 1px 4px rgba(0,0,0,.8);z-index:10;line-height:1.45;}
   #brazTag{position:fixed;top:14px;right:18px;left:auto;transform:none;color:#ffdf00;font-weight:900;font-size:20px;text-shadow:0 2px 6px rgba(0,0,0,.8);z-index:10;display:none;pointer-events:none;background:rgba(0,60,0,.45);padding:6px 12px;border-radius:10px;}
+  #cooldownTag{position:fixed;top:14px;right:18px;left:auto;transform:none;color:#fff;font-weight:800;font-size:15px;text-shadow:0 1px 4px rgba(0,0,0,.6);z-index:11;display:none;pointer-events:none;background:linear-gradient(90deg,#ff5722,#ff9800);padding:8px 14px;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.4);}
   .screen{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.88);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:100;overflow:auto;padding:20px 0;}
   .screen h1{color:#ffd700;font-size:46px;margin:0 0 6px;text-shadow:0 4px 12px rgba(0,0,0,.8);}
   .screen p{color:#ccc;font-size:18px;margin:0 0 30px;}
@@ -65,7 +66,7 @@
 </div>
 
 <div id="brazilianaScreen" class="screen">
-  <h1>🇧🇷 Tryb Braziliana</h1>
+  <h1>🇧 Tryb Braziliana</h1>
   <p>Piłka fruwa po każdym kopnięciu. Trudność:</p>
   <button class="btn b-easy" onclick="startClassic('easy',true)">🟢 ŁATWY<div class="desc">Powolny bot, dużo błędów</div></button>
   <button class="btn b-normal" onclick="startClassic('normal',true)">🟦 NORMALNY<div class="desc">Biega jak Ty – uczciwy mecz</div></button>
@@ -130,7 +131,8 @@
 </div>
 
 <div id="ui"><div id="score">TY 0 : 0 PRZECIWNIK</div><div id="time">1:30</div></div>
-<div id="brazTag">🇧🇷 BRAZILIANA</div>
+<div id="brazTag">🇧 BRAZILIANA</div>
+<div id="cooldownTag"></div>
 <div id="message"></div>
 <button id="restartBtn" class="endbtn">Zagraj jeszcze raz</button>
 <button id="menuBtn" class="endbtn">Menu</button>
@@ -154,7 +156,6 @@ const NICK_PRE=['sigma','pro','dark','neo','gamer','shadow','ninja','legend','ep
 function cap(s){return s.charAt(0).toUpperCase()+s.slice(1);}
 function makeNick(){const p=NICK_PRE[Math.floor(Math.random()*NICK_PRE.length)];const n=Math.floor(Math.random()*9000)+100;switch(Math.floor(Math.random()*6)){case 0:return p+n;case 1:return p+'_'+n;case 2:return 'xX_'+p+'_Xx';case 3:return cap(p)+n;case 4:return p+'.'+(Math.floor(Math.random()*90)+10);default:return 'iAm'+cap(p);}}
 
-// ===== konfiguracja skinu gracza =====
 const skinConfig={shirt:0x2b6cff,shorts:0x1c1c1c,boot:0x0c0c0c,hair:0x33241a,skin:0xffd7b0,shirtMap:null,shirtMapName:''};
 function setSkinColor(key,hex){skinConfig[key]=parseInt(hex.slice(1),16);if(humanEnt)applySkin(humanEnt);}
 function onShirtFile(el){if(el.files&&el.files[0])loadShirtImage(el.files[0]);}
@@ -193,25 +194,25 @@ function applySkin(ent){
   m.hair.forEach(x=>x.color.setHex(c.hair));
   m.skin.forEach(x=>x.color.setHex(c.skin));
 }
-// ===== losowy skin dla przeciwnika ONLINE =====
 const SKIN_TONES=[0xffd7b0,0xf1c27d,0xe0ac69,0xc68642,0x8d5524,0xffdbac,0xd2a679,0xa06a3f];
 function rndHex(){return Math.floor(Math.random()*0xffffff);}
 function applyRandomSkin(ent){
   const m=ent&&ent.parts&&ent.parts.mats;if(!m)return;
   const shirt=rndHex();
   m.torso.map=null;m.torso.color.setHex(shirt);m.torso.needsUpdate=true;
-  m.sleeve.color.setHex(shirt);                       // rękawy w kolorze koszulki
-  m.shorts.forEach(x=>x.color.setHex(rndHex()));      // spodenki - losowe
-  m.boot.forEach(x=>x.color.setHex(rndHex()));        // korki - losowe
-  m.hair.forEach(x=>x.color.setHex(rndHex()));        // włosy - losowe (tęczowe skiny)
+  m.sleeve.color.setHex(shirt);
+  m.shorts.forEach(x=>x.color.setHex(rndHex()));
+  m.boot.forEach(x=>x.color.setHex(rndHex()));
+  m.hair.forEach(x=>x.color.setHex(rndHex()));
   const tone=SKIN_TONES[Math.floor(Math.random()*SKIN_TONES.length)];
-  m.skin.forEach(x=>x.color.setHex(tone));            // skóra - realistyczny odcień
+  m.skin.forEach(x=>x.color.setHex(tone));
 }
 
 let scene,camera,renderer,clock,ball;const ballVel=new THREE.Vector3();const keys={};
 let entities=[],humanEnt=null,mode='menu';
 let braziliana=false;
 let onlineMode=false,onlineName='',onlineDiff='easy';
+let resetCooldown=0;
 let simConfig={team0:{diff:'ultra',count:2},team1:{diff:'boss',count:1},braz:false};
 let scoreByTeam=[0,0],timeLeft=90,state='menu',stateTimer=0,ballLiftCooldown=0,kickSoundCooldown=0,currentClassicDiff='easy',currentBraziliana=false;
 
@@ -226,7 +227,7 @@ let crosshair=null;
 let prevBallZ=0,prevBallX=0,prevBallY=0;
 const _mouse=new THREE.Vector2(),_rc=new THREE.Raycaster();
 
-const scoreEl=document.getElementById('score'),timeEl=document.getElementById('time'),messageEl=document.getElementById('message'),restartBtn=document.getElementById('restartBtn'),menuBtn=document.getElementById('menuBtn'),infoEl=document.getElementById('info'),brazTag=document.getElementById('brazTag');
+const scoreEl=document.getElementById('score'),timeEl=document.getElementById('time'),messageEl=document.getElementById('message'),restartBtn=document.getElementById('restartBtn'),menuBtn=document.getElementById('menuBtn'),infoEl=document.getElementById('info'),brazTag=document.getElementById('brazTag'),cooldownTag=document.getElementById('cooldownTag');
 const INFO_HTML=infoEl.innerHTML;
 
 function showScreen(id){['modeScreen','classicScreen','brazilianaScreen','penaltyRoleScreen','skinScreen','simScreen','searchScreen'].forEach(s=>{document.getElementById(s).style.display=(s===id)?'flex':'none';});}
@@ -240,6 +241,8 @@ function buildSimMenu(){
 }
 function hideEndUI(){restartBtn.style.display='none';menuBtn.style.display='none';messageEl.style.display='none';}
 function beginMatch(diff,braz){
+  initAudio();
+  resetCooldown=0;cooldownTag.style.display='none';
   currentClassicDiff=diff;currentBraziliana=!!braz;braziliana=currentBraziliana;mode='classic';
   document.querySelectorAll('.screen').forEach(s=>s.style.display='none');hideEndUI();
   brazTag.style.display=braziliana?'block':'none';
@@ -266,8 +269,8 @@ function startSearching(){
     setTimeout(()=>{startOnlineMatch(diff,name);},1300);
   },dur);
 }
-function launchSim(){initAudio();onlineMode=false;braziliana=!!simConfig.braz;mode='sim';document.querySelectorAll('.screen').forEach(s=>s.style.display='none');hideEndUI();brazTag.style.display=braziliana?'block':'none';infoEl.innerHTML=INFO_HTML;buildEntitiesSim();infoEl.style.display='none';scoreByTeam=[0,0];timeLeft=90;updateScoreUI();state='playing';resetPositions();playWhistle();}
-function goMenu(){state='menu';scoreByTeam=[0,0];onlineMode=false;hideEndUI();brazTag.style.display='none';if(crosshair)crosshair.visible=false;updateScoreUI();buildSimMenu();showScreen('modeScreen');}
+function launchSim(){initAudio();onlineMode=false;braziliana=!!simConfig.braz;mode='sim';document.querySelectorAll('.screen').forEach(s=>s.style.display='none');hideEndUI();brazTag.style.display=braziliana?'block':'none';cooldownTag.style.display='none';infoEl.innerHTML=INFO_HTML;buildEntitiesSim();infoEl.style.display='none';scoreByTeam=[0,0];timeLeft=90;updateScoreUI();state='playing';resetPositions();playWhistle();}
+function goMenu(){state='menu';scoreByTeam=[0,0];onlineMode=false;resetCooldown=0;hideEndUI();brazTag.style.display='none';cooldownTag.style.display='none';if(crosshair)crosshair.visible=false;updateScoreUI();buildSimMenu();showScreen('modeScreen');}
 
 function makeEnt(team,isHuman,diffKey,goalie){const color=team===0?0xff3b3b:0x2b6cff;const mesh=makeCharacter(color);return{mesh,parts:mesh.userData,vel:new THREE.Vector3(),team,isHuman,diff:diffKey?DIFFICULTY[diffKey]:null,goalie:!!goalie,walkPhase:Math.random()*6.28,kickTimer:0,kickLeg:Math.random()<0.5?'L':'R',dive:{active:false,t:0,dirX:0,baseX:0}};}
 function buildEntitiesClassic(diff){clearEntities();humanEnt=makeEnt(1,true,null,false);const bot=makeEnt(0,false,diff,false);entities=[humanEnt,bot];entities.forEach(e=>scene.add(e.mesh));applySkin(humanEnt);if(onlineMode)applyRandomSkin(bot);}
@@ -290,7 +293,13 @@ function init(){
   addEventListener('keydown',e=>{
     keys[e.code]=true;
     if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
-    if(e.code==='KeyR'&&state==='playing'){resetPositions();playWhistle();}
+    if(e.code==='KeyR'&&state==='playing'){
+      if(onlineMode){
+        if(resetCooldown>0){cooldownTag.textContent='⏱ Wznowienie (R) za '+Math.ceil(resetCooldown)+'s';cooldownTag.style.display='block';return;}
+        resetCooldown=30;
+      }
+      resetPositions();playWhistle();
+    }
     if(mode==='penalty'&&penaltyRole==='keeper'&&humanEnt&&(penaltyPhase==='ready'||penaltyPhase==='fly')&&!humanEnt.dive.active){
       if(e.code==='ArrowLeft')startDive(humanEnt,1);
       else if(e.code==='ArrowRight')startDive(humanEnt,-1);
@@ -375,7 +384,7 @@ function updateFans(dt){
 
 function startPenalty(role){
   initAudio();braziliana=false;onlineMode=false;mode='penalty';penaltyRole=role;penaltyRound=1;penaltyScore=0;
-  document.querySelectorAll('.screen').forEach(s=>s.style.display='none');hideEndUI();brazTag.style.display='none';
+  document.querySelectorAll('.screen').forEach(s=>s.style.display='none');hideEndUI();brazTag.style.display='none';cooldownTag.style.display='none';
   infoEl.style.display='block';
   infoEl.innerHTML=role==='shooter'?'<b>RZUTY KARNE - STRZELEC</b><br/>Celuj MYSZKĄ w bramkę<br/>KLIKNIJ aby strzelić':'<b>RZUTY KARNE - BRAMKARZ</b><br/>Strzałka ← / → aby rzucić się<br/>i obronić strzał bota';
   clearEntities();
@@ -487,7 +496,7 @@ function nextPenaltyRound(){messageEl.style.display='none';if(penaltyRound>=5){e
 function endPenalty(){
   penaltyPhase='done';state='ended';
   const good=penaltyScore>=3;
-  const t=penaltyRole==='shooter'?`KONIEC! Strzelone ${penaltyScore}/5 ${good?'🎉':'😅'}`:`KONIEC! Obrony ${penaltyScore}/5 ${good?'🎉':'😅'}`;
+  const t=penaltyRole==='shooter'?`KONIEC! Strzelone ${penaltyScore}/5 ${good?'🎉':'😅'}`:`KONIEC! Obrony ${penaltyScore}/5 ${good?'🎉':''}`;
   showMsg(t);restartBtn.style.display='block';menuBtn.style.display='block';playWhistle();
 }
 function updatePenalty(dt){
@@ -599,6 +608,8 @@ function update(dt){
   else if(state==='goal'){stateTimer-=dt;if(stateTimer<=0){messageEl.style.display='none';resetPositions();state='playing';}for(const e of entities)animateEntity(e,dt);}
   else if(state==='penalty'){updatePenalty(dt);}
   if(ballLiftCooldown>0)ballLiftCooldown-=dt;if(kickSoundCooldown>0)kickSoundCooldown-=dt;
+  if(state==='playing'&&resetCooldown>0)resetCooldown-=dt;
+  if(onlineMode&&state==='playing'&&resetCooldown>0){cooldownTag.textContent='⏱ Wznowienie (R) za '+Math.ceil(resetCooldown)+'s';cooldownTag.style.display='block';}else{cooldownTag.style.display='none';}
   updateBall(dt);updateCamera(dt);updateTimeUI();
   updateFans(dt);
 }
@@ -647,7 +658,7 @@ function rotateTowards(o,t,dt){o.rotation.y+=wrapAngle(t-o.rotation.y)*Math.min(
 function resetPositions(){if(mode==='classic'){humanEnt.mesh.position.set(0,0,-8);humanEnt.vel.set(0,0,0);humanEnt.mesh.rotation.y=0;const bot=entities.find(e=>!e.isHuman);bot.mesh.position.set(0,0,8);bot.vel.set(0,0,0);bot.mesh.rotation.y=Math.PI;}else{const f0=formationPositions(0,simConfig.team0.count),f1=formationPositions(1,simConfig.team1.count);let i0=0,i1=0;for(const e of entities){e.vel.set(0,0,0);if(e.team===0){const p=f0[i0++];e.goalie=p.goalie;e.mesh.position.set(p.x,0,p.z);e.mesh.rotation.y=Math.PI;}else{const p=f1[i1++];e.goalie=p.goalie;e.mesh.position.set(p.x,0,p.z);e.mesh.rotation.y=0;}}}ball.position.set(0,BALL_R,0);ballVel.set(0,0,0);ballLiftCooldown=0;kickSoundCooldown=0;}
 function updateScoreUI(){if(mode==='penalty'){scoreEl.textContent=(penaltyRole==='shooter'?'⚽ STRZAŁY ':'🧤 OBRONY ')+penaltyScore+' / 5';}else if(mode==='sim')scoreEl.textContent=`CZERWONI ${scoreByTeam[0]} : ${scoreByTeam[1]} NIEBIESCY`;else if(onlineMode)scoreEl.textContent=`TY ${scoreByTeam[1]} : ${scoreByTeam[0]} ${onlineName}`;else scoreEl.textContent=`TY ${scoreByTeam[1]} : ${scoreByTeam[0]} PRZECIWNIK`;}
 function goalScored(team){if(state!=='playing')return;scoreByTeam[team]++;updateScoreUI();if(team===0)jump.red=2.2;else jump.blue=2.2;if(mode==='sim')showMsg(team===0?'Gol Czerwonych 🔴':'Gol Niebieskich 🔵');else showMsg(team===1?'GOOOOL! ⚽':(onlineMode?('Gol dla '+onlineName+' 😢'):'Gol dla przeciwnika 😢'));state='goal';stateTimer=2.2;playGoalSound();}
-function endGame(){state='ended';let t;const a=scoreByTeam[1],b=scoreByTeam[0];if(mode==='sim'){t=a>b?`NIEBIESCY WYGRYWAJĄ ${a}:${b}`:(a<b?`CZERWONI WYGRYWAJĄ ${b}:${a}`:`REMIS ${a}:${b}`);}else{const opp=onlineMode?(' '+onlineName):'';t=a>b?`WYGRANA${opp}! ${a}:${b} 🏆`:(a<b?`PORAŻKA${opp} ${a}:${b}`:`REMIS${opp} ${a}:${b}`);}showMsg(t);restartBtn.style.display='block';menuBtn.style.display='block';playWhistle();}
+function endGame(){state='ended';let t;const a=scoreByTeam[1],b=scoreByTeam[0];if(mode==='sim'){t=a>b?`NIEBIESCY WYGRYWAJĄ ${a}:${b}`:(a<b?`CZERWONI WYGRYWAJĄ ${b}:${a}`:`REMIS ${a}:${b}`);}else{t=a>b?`WYGRANA! ${a}:${b} 🏆`:(a<b?`PRZEGRANA ${a}:${b}`:`REMIS ${a}:${b}`);}showMsg(t);restartBtn.style.display='block';menuBtn.style.display='block';playWhistle();}
 function showMsg(t){messageEl.textContent=t;messageEl.style.display='block';}
 function updateTimeUI(){if(mode==='penalty'){timeEl.textContent=`RZUT ${penaltyRound} / 5`;return;}const t=Math.max(0,Math.ceil(timeLeft));timeEl.textContent=`${Math.floor(t/60)}:${(t%60).toString().padStart(2,'0')}`;}
 showScreen('modeScreen');
